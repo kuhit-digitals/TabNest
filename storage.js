@@ -5,23 +5,61 @@
 
 const WORKSPACE_KEY = "tabnest_workspaces";
 
+function normalizeWorkspaces(raw) {
+    const result = Object.create(null);
+
+    if (raw && typeof raw === "object") {
+        for (const [key, value] of Object.entries(raw)) {
+            result[key] = value;
+        }
+    }
+
+    return result;
+}
+
+function findWorkspaceKey(workspaces, name) {
+    if (typeof name !== "string") {
+        return null;
+    }
+
+    const trimmed = name.trim();
+
+    if (!trimmed) {
+        return null;
+    }
+
+    if (Object.hasOwn(workspaces, trimmed)) {
+        return trimmed;
+    }
+
+    const target = trimmed.toLowerCase();
+
+    for (const key of Object.keys(workspaces)) {
+        if (key.toLowerCase() === target) {
+            return key;
+        }
+    }
+
+    return null;
+}
+
 async function getAllWorkspaces() {
 
     const data = await chrome.storage.local.get(WORKSPACE_KEY);
 
-    return data[WORKSPACE_KEY] || {};
+    return normalizeWorkspaces(data[WORKSPACE_KEY]);
 }
 
 
 async function saveWorkspace(name, tabs) {
 
-    name = name.trim();
+    name = typeof name === "string" ? name.trim() : "";
 
     if (!name) throw new Error("Workspace name is required.");
 
     const workspaces = await getAllWorkspaces();
 
-    if (workspaces[name]) {
+    if (findWorkspaceKey(workspaces, name) !== null) {
         throw new Error("A workspace with this name already exists.");
     }
 
@@ -37,63 +75,112 @@ async function saveWorkspace(name, tabs) {
 }
 
 
-async function getWorkspace(name) {
+async function getWorkspaceEntry(name) {
 
     const workspaces = await getAllWorkspaces();
+    const existingKey = findWorkspaceKey(workspaces, name);
 
-    return workspaces[name] || null;
+    if (existingKey === null) {
+        return null;
+    }
+
+    return {
+        name: existingKey,
+        tabs: workspaces[existingKey]
+    };
+}
+
+
+async function getWorkspace(name) {
+
+    const entry = await getWorkspaceEntry(name);
+
+    return entry ? entry.tabs : null;
 }
 
 
 async function deleteWorkspace(name) {
 
-    const workspaces = await getAllWorkspaces();
+    name = typeof name === "string" ? name.trim() : "";
 
-    if (!workspaces[name]) {
+    if (!name) throw new Error("Workspace name is required.");
+
+    const workspaces = await getAllWorkspaces();
+    const existingKey = findWorkspaceKey(workspaces, name);
+
+    if (existingKey === null) {
         throw new Error("Workspace not found.");
     }
 
-    delete workspaces[name];
+    delete workspaces[existingKey];
 
     await chrome.storage.local.set({
         [WORKSPACE_KEY]: workspaces
     });
+
+    return existingKey;
 
 }
 
 
 async function renameWorkspace(oldName, newName) {
 
-    const workspaces = await getAllWorkspaces();
+    oldName = typeof oldName === "string" ? oldName.trim() : "";
+    newName = typeof newName === "string" ? newName.trim() : "";
 
-    if (!workspaces[oldName]) {
+    if (!oldName || !newName) {
+        throw new Error("Both workspace names are required.");
+    }
+
+    const workspaces = await getAllWorkspaces();
+    const existingOldKey = findWorkspaceKey(workspaces, oldName);
+
+    if (existingOldKey === null) {
         throw new Error("Original workspace not found.");
     }
 
-    if (workspaces[newName]) {
+    const existingNewKey = findWorkspaceKey(workspaces, newName);
+
+    if (existingNewKey !== null && existingNewKey !== existingOldKey) {
         throw new Error("A workspace with the new name already exists.");
     }
 
-    workspaces[newName] = workspaces[oldName];
+    if (existingOldKey === newName) {
+        throw new Error("The old and new names are identical.");
+    }
 
-    delete workspaces[oldName];
+    workspaces[newName] = workspaces[existingOldKey];
+
+    delete workspaces[existingOldKey];
 
     await chrome.storage.local.set({
         [WORKSPACE_KEY]: workspaces
     });
+
+    return {
+        oldName: existingOldKey,
+        newName
+    };
 
 }
 
 
 async function updateWorkspace(name, newTabs) {
 
-    const workspaces = await getAllWorkspaces();
+    name = typeof name === "string" ? name.trim() : "";
 
-    if (!workspaces[name]) {
+    if (!name) throw new Error("Workspace name is required.");
+
+    const workspaces = await getAllWorkspaces();
+    const existingKey = findWorkspaceKey(workspaces, name);
+
+    if (existingKey === null) {
         throw new Error("Workspace not found.");
     }
 
-    const existing = workspaces[name];
+    const existing = Array.isArray(workspaces[existingKey])
+        ? [...workspaces[existingKey]]
+        : [];
 
     const urls = new Set(existing.map(tab => tab.url));
 
@@ -110,10 +197,12 @@ async function updateWorkspace(name, newTabs) {
         }
     }
 
-    workspaces[name] = existing;
+    workspaces[existingKey] = existing;
 
     await chrome.storage.local.set({
         [WORKSPACE_KEY]: workspaces
     });
+
+    return existingKey;
 
 }

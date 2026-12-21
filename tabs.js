@@ -28,24 +28,52 @@ async function openWorkspaceTabs(workspace) {
         throw new Error("This workspace has no saved tabs.");
     }
 
+    const validTabs = workspace.filter(
+        tab => tab && typeof tab.url === "string" && /^https?:\/\//i.test(tab.url)
+    );
+
+    if (validTabs.length === 0) {
+        throw new Error("No valid web addresses found in this workspace.");
+    }
+
     let opened = 0;
+    let firstTabId = null;
+    let lastError = null;
 
-    for (const tab of workspace) {
+    // Create all tabs inactive first so switching focus does not close the
+    // toolbar popup before the remaining tabs are created.
+    for (const tab of validTabs) {
+        try {
+            const created = await chrome.tabs.create({
+                url: tab.url,
+                active: false
+            });
 
-        if (!tab.url || !/^https?:\/\//i.test(tab.url)) {
-            continue;
+            if (firstTabId === null && created && created.id !== undefined) {
+                firstTabId = created.id;
+            }
+
+            opened++;
+        } catch (error) {
+            lastError = error;
+            console.warn("TabNest failed to open tab:", tab.url, error && error.message ? error.message : error);
         }
-
-        await chrome.tabs.create({
-            url: tab.url,
-            active: opened === 0
-        });
-
-        opened++;
     }
 
     if (opened === 0) {
-        throw new Error("No valid web addresses found in this workspace.");
+        throw new Error(
+            lastError && lastError.message
+                ? `Could not open tabs: ${lastError.message}`
+                : "Could not open any tabs in this workspace."
+        );
+    }
+
+    if (firstTabId !== null) {
+        try {
+            await chrome.tabs.update(firstTabId, { active: true });
+        } catch (error) {
+            console.warn("TabNest could not activate first tab:", error && error.message ? error.message : error);
+        }
     }
 
     return opened;

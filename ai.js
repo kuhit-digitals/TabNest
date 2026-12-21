@@ -307,6 +307,21 @@ const TabNestParser = (() => {
         // SAVE WORKSPACE
         // ======================================
 
+        const incompleteSavePatterns = [
+            /^(?:save|store|bookmark|keep)\s+(?:(?:all|these|my|the|current|open)\s+)*(?:browser\s+)?tabs?(?:\s+(?:as|under|in|to))?$/i,
+            /^(?:save|store|bookmark|keep)(?:\s+(?:a|an|my|the|this|new))?(?:\s+workspace)?(?:\s+(?:as|under|in|to|called|named|titled))?$/i,
+            /^(?:create|make)(?:\s+(?:a|the|new))*\s+workspace(?:\s+(?:from|using)\s+(?:(?:my|the|current|open|all|these)\s+)*(?:browser\s+)?tabs?)?(?:\s+(?:called|named|titled))?$/i
+        ];
+
+        for (const pattern of incompleteSavePatterns) {
+            if (pattern.test(input)) {
+                return clarification(
+                    "save",
+                    "What name should I give this workspace?"
+                );
+            }
+        }
+
         const savePatterns = [
 
             /^(?:save|store|bookmark|keep)\s+(?:(?:all|these|my|the|current|open)\s+)*(?:browser\s+)?tabs?\s+(?:as|under|in|to)\s+(.+)$/i,
@@ -342,17 +357,6 @@ const TabNestParser = (() => {
                     workspace: name
                 });
             }
-        }
-
-
-        if (
-            /^(?:save|store|bookmark|keep)\s+(?:(?:all|these|my|the|current|open)\s+)*(?:browser\s+)?tabs?$/i.test(input)
-        ) {
-
-            return clarification(
-                "save",
-                "What name should I give this workspace?"
-            );
         }
 
 

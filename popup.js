@@ -555,18 +555,18 @@ async function executeCommand() {
 
             // OPEN
             case "open": {
-                const workspace = await getWorkspace(command.workspace);
+                const entry = await getWorkspaceEntry(command.workspace);
 
-                if (!workspace) {
+                if (!entry) {
                     throw new Error(
                         `${warningPrefix}Workspace "${command.workspace}" was not found.`
                     );
                 }
 
-                const count = await openWorkspaceTabs(workspace);
+                const count = await openWorkspaceTabs(entry.tabs);
 
                 setStatus(
-                    `${warningPrefix}Opened "${command.workspace}" (${count} tab${count === 1 ? "" : "s"}).`,
+                    `${warningPrefix}Opened "${entry.name}" (${count} tab${count === 1 ? "" : "s"}).`,
                     successType
                 );
                 break;
@@ -574,16 +574,16 @@ async function executeCommand() {
 
             // DELETE
             case "delete": {
-                const workspace = await getWorkspace(command.workspace);
+                const entry = await getWorkspaceEntry(command.workspace);
 
-                if (!workspace) {
+                if (!entry) {
                     throw new Error(
                         `${warningPrefix}Workspace "${command.workspace}" was not found.`
                     );
                 }
 
                 const confirmed = window.confirm(
-                    `Are you sure you want to delete "${command.workspace}"?`
+                    `Are you sure you want to delete "${entry.name}"?`
                 );
 
                 if (!confirmed) {
@@ -591,10 +591,10 @@ async function executeCommand() {
                     return;
                 }
 
-                await deleteWorkspace(command.workspace);
+                await deleteWorkspace(entry.name);
 
                 setStatus(
-                    `${warningPrefix}Deleted "${command.workspace}".`,
+                    `${warningPrefix}Deleted "${entry.name}".`,
                     successType
                 );
 
@@ -604,10 +604,10 @@ async function executeCommand() {
 
             // RENAME
             case "rename": {
-                await renameWorkspace(command.oldName, command.newName);
+                const renamed = await renameWorkspace(command.oldName, command.newName);
 
                 setStatus(
-                    `${warningPrefix}Renamed "${command.oldName}" to "${command.newName}".`,
+                    `${warningPrefix}Renamed "${renamed.oldName}" to "${renamed.newName}".`,
                     successType
                 );
 
@@ -623,10 +623,10 @@ async function executeCommand() {
                     throw new Error("No valid web tabs found.");
                 }
 
-                await updateWorkspace(command.workspace, currentTabs);
+                const updatedName = await updateWorkspace(command.workspace, currentTabs);
 
                 setStatus(
-                    `${warningPrefix}Updated "${command.workspace}" with current tabs.`,
+                    `${warningPrefix}Updated "${updatedName}" with current tabs.`,
                     successType
                 );
 
@@ -695,6 +695,9 @@ async function loadWorkspaces() {
 
         info.append(title, meta);
 
+        const actions = document.createElement("div");
+        actions.className = "workspace-actions";
+
         const openButton = document.createElement("button");
         openButton.type = "button";
         openButton.className = "workspace-open";
@@ -718,7 +721,44 @@ async function loadWorkspaces() {
             }
         });
 
-        card.append(info, openButton);
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "workspace-delete";
+        deleteButton.title = `Delete "${name}"`;
+        deleteButton.setAttribute("aria-label", `Delete "${name}"`);
+        deleteButton.innerHTML = `
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+        `;
+
+        deleteButton.addEventListener("click", async () => {
+            const confirmed = window.confirm(
+                `Are you sure you want to delete "${name}"?`
+            );
+
+            if (!confirmed) {
+                setStatus("Deletion cancelled.", "normal");
+                return;
+            }
+
+            try {
+                deleteButton.disabled = true;
+                await deleteWorkspace(name);
+                setStatus(`Deleted "${name}".`, "success");
+                await loadWorkspaces();
+            } catch (error) {
+                deleteButton.disabled = false;
+                setStatus(error.message, "error");
+            }
+        });
+
+        actions.append(openButton, deleteButton);
+        card.append(info, actions);
         workspaceList.appendChild(card);
     }
 }
