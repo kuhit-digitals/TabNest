@@ -1,171 +1,506 @@
-
 /* ==================================================
    TABNEST POPUP CONTROLLER
 ================================================== */
 
+// Main view elements
+const mainView = document.getElementById("mainView");
 const promptInput = document.getElementById("prompt");
 const executeButton = document.getElementById("executeBtn");
 const statusText = document.getElementById("status");
+const modeBadge = document.getElementById("modeBadge");
+const workspaceList = document.getElementById("workspaceList");
 
-const settingsToggle = document.getElementById("settingsToggle");
-const settingsPanel = document.getElementById("settingsPanel");
+// Settings gear & dropdown menu
+const settingsMenuBtn = document.getElementById("settingsMenuBtn");
+const settingsMenu = document.getElementById("settingsMenu");
+const openApiPanelBtn = document.getElementById("openApiPanelBtn");
+const openThemePanelBtn = document.getElementById("openThemePanelBtn");
 
+// Theme panel elements
+const themePanel = document.getElementById("themePanel");
+const closeThemePanelBtn = document.getElementById("closeThemePanelBtn");
+const themeGrid = document.getElementById("themeGrid");
+
+// API settings panel elements
+const apiPanel = document.getElementById("apiPanel");
+const closeApiPanelBtn = document.getElementById("closeApiPanelBtn");
 const aiEnabled = document.getElementById("aiEnabled");
+const apiFieldsGroup = document.getElementById("apiFieldsGroup");
+const apiProvider = document.getElementById("apiProvider");
 const apiEndpoint = document.getElementById("apiEndpoint");
 const apiModel = document.getElementById("apiModel");
-const apiKey = document.getElementById("apiKey");
-
+const apiKeyInput = document.getElementById("apiKey");
+const keyStatusBadge = document.getElementById("keyStatusBadge");
+const toggleKeyVisibility = document.getElementById("toggleKeyVisibility");
+const apiStatus = document.getElementById("apiStatus");
 const saveSettingsButton = document.getElementById("saveSettings");
 const testConnectionButton = document.getElementById("testConnection");
+const clearApiKeyButton = document.getElementById("clearApiKey");
+
+let hasSavedApiKey = false;
+let activePanel = null; // null | "theme" | "api"
 
 
 // --------------------------------------------------
-// STATUS
+// STATUS HELPERS
 // --------------------------------------------------
 
 function setStatus(message, type = "normal") {
-
     statusText.textContent = message;
-
     statusText.dataset.type = type;
 }
 
+function setApiStatus(message, type = "normal") {
+    if (!message) {
+        apiStatus.hidden = true;
+        apiStatus.textContent = "";
+        apiStatus.dataset.type = "normal";
+        return;
+    }
 
-// --------------------------------------------------
-// LOAD AI SETTINGS
-// --------------------------------------------------
+    apiStatus.hidden = false;
+    apiStatus.textContent = message;
+    apiStatus.dataset.type = type;
+}
 
-async function loadSettings() {
+function updateModeBadge(config) {
+    if (config && config.enabled && config.hasApiKey) {
+        const providerInfo = TabNestAI.getProviderInfo(config.provider);
+        modeBadge.textContent = providerInfo.id === "custom"
+            ? "Custom AI"
+            : providerInfo.name.replace("Google ", "");
+        modeBadge.dataset.mode = "ai";
+        modeBadge.title = `Using ${providerInfo.name} (${config.model})`;
+    } else {
+        modeBadge.textContent = "Offline";
+        modeBadge.dataset.mode = "offline";
+        modeBadge.title = "Using built-in offline parser";
+    }
+}
 
-    const config = await TabNestAI.getConfig();
+function updateKeyUI(saved) {
+    hasSavedApiKey = Boolean(saved);
+    keyStatusBadge.dataset.saved = String(hasSavedApiKey);
+    keyStatusBadge.textContent = hasSavedApiKey ? "Saved" : "Not set";
+    clearApiKeyButton.hidden = !hasSavedApiKey;
 
-    aiEnabled.value = String(config.enabled);
+    if (hasSavedApiKey) {
+        apiKeyInput.placeholder = "Enter a new key to replace saved key";
+    } else {
+        const providerInfo = TabNestAI.getProviderInfo(apiProvider.value);
+        apiKeyInput.placeholder = providerInfo.keyPlaceholder || "Enter your API key";
+    }
+}
 
-    apiEndpoint.value = config.endpoint;
-    apiModel.value = config.model;
-    apiKey.value = config.apiKey;
-
+function resetKeyVisibility() {
+    apiKeyInput.type = "password";
+    toggleKeyVisibility.setAttribute("aria-pressed", "false");
+    toggleKeyVisibility.setAttribute("aria-label", "Show API key");
+    toggleKeyVisibility.title = "Show API key";
+    toggleKeyVisibility.querySelector(".icon-eye").hidden = false;
+    toggleKeyVisibility.querySelector(".icon-eye-off").hidden = true;
 }
 
 
 // --------------------------------------------------
-// SAVE AI SETTINGS
+// SETTINGS MENU & PANEL NAVIGATION
+// --------------------------------------------------
+
+function openMenu() {
+    settingsMenu.hidden = false;
+    settingsMenuBtn.setAttribute("aria-expanded", "true");
+}
+
+function closeMenu() {
+    settingsMenu.hidden = true;
+    settingsMenuBtn.setAttribute("aria-expanded", "false");
+}
+
+function toggleMenu() {
+    if (settingsMenu.hidden) {
+        openMenu();
+    } else {
+        closeMenu();
+    }
+}
+
+function showPanel(panelName) {
+    closeMenu();
+    activePanel = panelName;
+
+    mainView.hidden = Boolean(panelName);
+    themePanel.hidden = panelName !== "theme";
+    apiPanel.hidden = panelName !== "api";
+
+    if (panelName === "theme") {
+        renderThemeGrid();
+    }
+
+    if (panelName === "api") {
+        setApiStatus("");
+        resetKeyVisibility();
+        loadSettings();
+    }
+}
+
+settingsMenuBtn.addEventListener("click", event => {
+    event.stopPropagation();
+    toggleMenu();
+});
+
+settingsMenu.addEventListener("click", event => {
+    event.stopPropagation();
+});
+
+openApiPanelBtn.addEventListener("click", () => {
+    showPanel("api");
+});
+
+openThemePanelBtn.addEventListener("click", () => {
+    showPanel("theme");
+});
+
+closeThemePanelBtn.addEventListener("click", () => {
+    showPanel(null);
+});
+
+closeApiPanelBtn.addEventListener("click", () => {
+    apiKeyInput.value = "";
+    resetKeyVisibility();
+    showPanel(null);
+});
+
+// Close dropdown menu when clicking outside
+document.addEventListener("click", () => {
+    if (!settingsMenu.hidden) {
+        closeMenu();
+    }
+});
+
+// Close dropdown menu or sub-panel on Escape
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") {
+        return;
+    }
+
+    if (!settingsMenu.hidden) {
+        closeMenu();
+        settingsMenuBtn.focus();
+        return;
+    }
+
+    if (activePanel) {
+        apiKeyInput.value = "";
+        resetKeyVisibility();
+        showPanel(null);
+    }
+});
+
+
+// --------------------------------------------------
+// THEME SELECTION
+// --------------------------------------------------
+
+function renderThemeGrid() {
+    const themes = TabNestTheme.getThemes();
+    const current = TabNestTheme.getCurrentTheme();
+
+    themeGrid.replaceChildren();
+
+    for (const theme of themes) {
+        const isActive = theme.id === current;
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "theme-card";
+        card.setAttribute("role", "radio");
+        card.setAttribute("aria-checked", String(isActive));
+        card.dataset.themeId = theme.id;
+
+        const topRow = document.createElement("div");
+        topRow.className = "theme-card-top";
+
+        const swatch = document.createElement("span");
+        swatch.className = "theme-swatch";
+        swatch.setAttribute("aria-hidden", "true");
+
+        for (const color of theme.colors) {
+            const segment = document.createElement("span");
+            segment.style.backgroundColor = color;
+            swatch.appendChild(segment);
+        }
+
+        const check = document.createElement("span");
+        check.className = "theme-check";
+        check.setAttribute("aria-hidden", "true");
+        check.innerHTML = `
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+        `;
+
+        topRow.append(swatch, check);
+
+        const info = document.createElement("div");
+        info.className = "theme-card-info";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "theme-name";
+        nameEl.textContent = theme.name;
+
+        const descEl = document.createElement("span");
+        descEl.className = "theme-desc";
+        descEl.textContent = theme.label;
+
+        info.append(nameEl, descEl);
+        card.append(topRow, info);
+
+        card.addEventListener("click", async () => {
+            try {
+                await TabNestTheme.saveTheme(theme.id);
+                updateThemeActiveState(theme.id);
+            } catch (error) {
+                setStatus(`Could not save theme: ${error.message}`, "error");
+            }
+        });
+
+        themeGrid.appendChild(card);
+    }
+}
+
+function updateThemeActiveState(activeId) {
+    const cards = themeGrid.querySelectorAll(".theme-card");
+
+    for (const card of cards) {
+        const isActive = card.dataset.themeId === activeId;
+        card.setAttribute("aria-checked", String(isActive));
+    }
+}
+
+
+// --------------------------------------------------
+// AI SETTINGS MANAGEMENT
+// --------------------------------------------------
+
+function syncApiFieldsVisibility() {
+    const isCustomMode = aiEnabled.value === "true";
+    apiFieldsGroup.style.opacity = isCustomMode ? "1" : "0.65";
+}
+
+function applyProviderDefaults(providerId) {
+    const info = TabNestAI.getProviderInfo(providerId);
+
+    apiEndpoint.value = info.endpoint;
+    apiEndpoint.placeholder = info.endpointPlaceholder;
+    apiModel.value = info.model;
+    apiModel.placeholder = info.modelPlaceholder;
+
+    if (!hasSavedApiKey) {
+        apiKeyInput.placeholder = info.keyPlaceholder || "Enter your API key";
+    }
+}
+
+async function loadSettings() {
+    // Only fetch public config — never load the actual API key into the DOM.
+    const config = await TabNestAI.getPublicConfig();
+
+    aiEnabled.value = String(config.enabled);
+    apiProvider.value = config.provider;
+
+    const info = TabNestAI.getProviderInfo(config.provider);
+    apiEndpoint.value = config.endpoint || info.endpoint;
+    apiEndpoint.placeholder = info.endpointPlaceholder;
+    apiModel.value = config.model || info.model;
+    apiModel.placeholder = info.modelPlaceholder;
+
+    apiKeyInput.value = "";
+    updateKeyUI(config.hasApiKey);
+    updateModeBadge(config);
+    syncApiFieldsVisibility();
+}
+
+aiEnabled.addEventListener("change", () => {
+    syncApiFieldsVisibility();
+});
+
+apiProvider.addEventListener("change", () => {
+    applyProviderDefaults(apiProvider.value);
+    setApiStatus("");
+});
+
+toggleKeyVisibility.addEventListener("click", () => {
+    const showing = apiKeyInput.type === "text";
+    apiKeyInput.type = showing ? "password" : "text";
+    toggleKeyVisibility.setAttribute("aria-pressed", String(!showing));
+    toggleKeyVisibility.setAttribute(
+        "aria-label",
+        showing ? "Show API key" : "Hide API key"
+    );
+    toggleKeyVisibility.title = showing ? "Show API key" : "Hide API key";
+    toggleKeyVisibility.querySelector(".icon-eye").hidden = !showing;
+    toggleKeyVisibility.querySelector(".icon-eye-off").hidden = showing;
+});
+
+
+// --------------------------------------------------
+// SAVE API SETTINGS
 // --------------------------------------------------
 
 saveSettingsButton.addEventListener("click", async () => {
+    const originalLabel = saveSettingsButton.textContent;
 
     try {
-
         saveSettingsButton.disabled = true;
+        testConnectionButton.disabled = true;
+        saveSettingsButton.textContent = "Saving...";
+        setApiStatus("Saving configuration...", "normal");
 
-        const config = {
+        const enabled = aiEnabled.value === "true";
+        const provider = apiProvider.value;
+        const endpoint = apiEndpoint.value.trim();
+        const model = apiModel.value.trim();
+        const enteredKey = apiKeyInput.value.trim();
 
-            enabled: aiEnabled.value === "true",
-
-            endpoint: apiEndpoint.value.trim(),
-
-            model: apiModel.value.trim(),
-
-            apiKey: apiKey.value.trim()
-
-        };
-
-
-        if (config.enabled) {
-
-            if (!config.endpoint || !config.model || !config.apiKey) {
-
-                throw new Error(
-                    "Please complete all API configuration fields."
-                );
+        // If user entered a key or enabled custom mode, validate required fields.
+        if (enabled) {
+            if (!endpoint) {
+                throw new Error("Please enter an API endpoint.");
+            }
+            if (!model) {
+                throw new Error("Please enter a model name.");
+            }
+            if (!enteredKey && !hasSavedApiKey) {
+                throw new Error("Please enter your API key.");
             }
 
-            // Request permission from this explicit user action.
-            await TabNestAI.requestHostPermission(config.endpoint);
-
+            // Ensure host permission inside this direct user click handler.
+            await TabNestAI.requestHostPermission(endpoint, provider, model);
         }
 
+        const saved = await TabNestAI.saveConfig({
+            enabled,
+            provider,
+            endpoint,
+            model,
+            apiKey: enteredKey
+        });
 
-        await TabNestAI.saveConfig(config);
+        // Clear the input immediately so the key is never displayed after saving.
+        apiKeyInput.value = "";
+        resetKeyVisibility();
+        updateKeyUI(saved.hasApiKey);
+        updateModeBadge(saved);
+        syncApiFieldsVisibility();
 
-        setStatus(
-            config.enabled
-                ? "✅ Custom AI settings saved!"
-                : "✅ Offline mode activated!",
+        if (saved.enabled) {
+            setApiStatus(
+                "API settings saved. Click Test Connection to verify.",
+                "success"
+            );
+            setStatus("Custom AI mode enabled.", "success");
+        } else {
+            setApiStatus(
+                enteredKey
+                    ? "Key saved. Switch Command Mode to Custom AI API to use it."
+                    : "Offline mode saved.",
+                "success"
+            );
+            setStatus("Offline mode active.", "normal");
+        }
+
+    } catch (error) {
+        setApiStatus(error.message, "error");
+    } finally {
+        saveSettingsButton.disabled = false;
+        testConnectionButton.disabled = false;
+        saveSettingsButton.textContent = originalLabel;
+    }
+});
+
+
+// --------------------------------------------------
+// TEST API CONNECTION
+// --------------------------------------------------
+
+testConnectionButton.addEventListener("click", async () => {
+    const originalLabel = testConnectionButton.textContent;
+
+    try {
+        testConnectionButton.disabled = true;
+        saveSettingsButton.disabled = true;
+        testConnectionButton.textContent = "Testing...";
+        setApiStatus("Testing connection to provider...", "normal");
+
+        const provider = apiProvider.value;
+        const endpoint = apiEndpoint.value.trim();
+        const model = apiModel.value.trim();
+        const enteredKey = apiKeyInput.value.trim();
+
+        if (!endpoint || !model) {
+            throw new Error("Please enter both an API endpoint and model name.");
+        }
+
+        if (!enteredKey && !hasSavedApiKey) {
+            throw new Error("Please enter an API key to test.");
+        }
+
+        // Request permission if needed for custom hosts (no-op for granted hosts).
+        await TabNestAI.requestHostPermission(endpoint, provider, model);
+
+        // Test WITHOUT overwriting saved configuration.
+        const result = await TabNestAI.testConnection({
+            provider,
+            endpoint,
+            model,
+            apiKey: enteredKey
+        });
+
+        setApiStatus(
+            `Connected successfully to ${result.model} (${result.latencyMs}ms).`,
             "success"
         );
 
     } catch (error) {
-
-        setStatus("❌ " + error.message, "error");
-
+        setApiStatus(error.message, "error");
     } finally {
-
-        saveSettingsButton.disabled = false;
-
-    }
-
-});
-
-
-// --------------------------------------------------
-// TEST AI CONNECTION
-// --------------------------------------------------
-
-testConnectionButton.addEventListener("click", async () => {
-
-    try {
-
-        testConnectionButton.disabled = true;
-
-        const config = {
-            enabled: true,
-            endpoint: apiEndpoint.value.trim(),
-            model: apiModel.value.trim(),
-            apiKey: apiKey.value.trim()
-        };
-
-        if (!config.endpoint || !config.model || !config.apiKey) {
-            throw new Error("Complete all API fields first.");
-        }
-
-        // Permission is requested from this user action.
-        await TabNestAI.requestHostPermission(config.endpoint);
-
-        await TabNestAI.saveConfig(config);
-
-        await TabNestAI.testConnection();
-
-        setStatus("✅ AI connection successful!", "success");
-
-    } catch (error) {
-
-        setStatus("❌ " + error.message, "error");
-
-    } finally {
-
         testConnectionButton.disabled = false;
-
+        saveSettingsButton.disabled = false;
+        testConnectionButton.textContent = originalLabel;
     }
-
 });
 
 
 // --------------------------------------------------
-// SETTINGS TOGGLE
+// CLEAR / REMOVE API KEY
 // --------------------------------------------------
 
-settingsToggle.addEventListener("click", () => {
-
-    const isOpen = !settingsPanel.hidden;
-
-    settingsPanel.hidden = isOpen;
-
-    settingsToggle.setAttribute(
-        "aria-expanded",
-        String(!isOpen)
+clearApiKeyButton.addEventListener("click", async () => {
+    const confirmed = window.confirm(
+        "Remove your saved API key and switch TabNest back to Offline Mode?"
     );
 
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        clearApiKeyButton.disabled = true;
+        const updated = await TabNestAI.clearApiKey();
+
+        apiKeyInput.value = "";
+        aiEnabled.value = "false";
+        resetKeyVisibility();
+        updateKeyUI(false);
+        updateModeBadge(updated);
+        syncApiFieldsVisibility();
+
+        setApiStatus("Saved API key removed. Switched to Offline Mode.", "normal");
+        setStatus("API key removed. Using offline mode.", "normal");
+    } catch (error) {
+        setApiStatus(`Could not remove key: ${error.message}`, "error");
+    } finally {
+        clearApiKeyButton.disabled = false;
+    }
 });
 
 
@@ -174,58 +509,33 @@ settingsToggle.addEventListener("click", () => {
 // --------------------------------------------------
 
 async function executeCommand() {
-
     const userCommand = promptInput.value.trim();
 
     if (!userCommand) {
-
-        setStatus("❌ Please enter a command.", "error");
-
+        setStatus("Please enter a command.", "error");
         return;
     }
 
     executeButton.disabled = true;
 
     try {
-
-        setStatus("Understanding your command...");
+        setStatus("Understanding your command...", "normal");
 
         const command = await askTabNest(userCommand);
-
-        console.log("TabNest command:", command);
-
-
-        if (command.warning) {
-
-            setStatus(
-                "⚠️ AI unavailable. Using offline mode. " +
-                command.warning,
-                "warning"
-            );
-
-        }
-
+        const warningPrefix = command.warning
+            ? `AI unavailable (${command.warning}) — used offline parser. `
+            : "";
+        const successType = command.warning ? "warning" : "success";
 
         if (command.needsClarification) {
-
-            setStatus(
-                "💬 " + command.message,
-                "warning"
-            );
-
+            setStatus(warningPrefix + command.message, "warning");
             return;
         }
 
-
         switch (command.action) {
 
-
-            // --------------------------------------
             // SAVE
-            // --------------------------------------
-
             case "save": {
-
                 const tabs = await getCurrentTabs();
 
                 if (tabs.length === 0) {
@@ -235,52 +545,41 @@ async function executeCommand() {
                 await saveWorkspace(command.workspace, tabs);
 
                 setStatus(
-                    `✅ "${command.workspace}" saved with ${tabs.length} tabs!`,
-                    "success"
+                    `${warningPrefix}Saved "${command.workspace}" with ${tabs.length} tab${tabs.length === 1 ? "" : "s"}.`,
+                    successType
                 );
 
                 await loadWorkspaces();
-
                 break;
             }
 
-
-            // --------------------------------------
             // OPEN
-            // --------------------------------------
-
             case "open": {
-
                 const workspace = await getWorkspace(command.workspace);
 
                 if (!workspace) {
-
                     throw new Error(
-                        `Workspace "${command.workspace}" was not found.`
+                        `${warningPrefix}Workspace "${command.workspace}" was not found.`
                     );
                 }
 
                 const count = await openWorkspaceTabs(workspace);
 
                 setStatus(
-                    `🚀 Opened "${command.workspace}" (${count} tabs).`,
-                    "success"
+                    `${warningPrefix}Opened "${command.workspace}" (${count} tab${count === 1 ? "" : "s"}).`,
+                    successType
                 );
-
                 break;
             }
 
-
-            // --------------------------------------
             // DELETE
-            // --------------------------------------
-
             case "delete": {
-
                 const workspace = await getWorkspace(command.workspace);
 
                 if (!workspace) {
-                    throw new Error("Workspace not found.");
+                    throw new Error(
+                        `${warningPrefix}Workspace "${command.workspace}" was not found.`
+                    );
                 }
 
                 const confirmed = window.confirm(
@@ -288,110 +587,73 @@ async function executeCommand() {
                 );
 
                 if (!confirmed) {
-
-                    setStatus("Deletion cancelled.");
-
+                    setStatus(warningPrefix + "Deletion cancelled.", command.warning ? "warning" : "normal");
                     return;
                 }
 
                 await deleteWorkspace(command.workspace);
 
                 setStatus(
-                    `🗑️ "${command.workspace}" deleted.`,
-                    "success"
+                    `${warningPrefix}Deleted "${command.workspace}".`,
+                    successType
                 );
 
                 await loadWorkspaces();
-
                 break;
             }
 
-
-            // --------------------------------------
             // RENAME
-            // --------------------------------------
-
             case "rename": {
-
-                await renameWorkspace(
-                    command.oldName,
-                    command.newName
-                );
+                await renameWorkspace(command.oldName, command.newName);
 
                 setStatus(
-                    `✏️ Renamed to "${command.newName}".`,
-                    "success"
+                    `${warningPrefix}Renamed "${command.oldName}" to "${command.newName}".`,
+                    successType
                 );
 
                 await loadWorkspaces();
-
                 break;
             }
 
-
-            // --------------------------------------
             // UPDATE
-            // --------------------------------------
-
             case "update": {
-
                 const currentTabs = await getCurrentTabs();
 
-                await updateWorkspace(
-                    command.workspace,
-                    currentTabs
-                );
+                if (currentTabs.length === 0) {
+                    throw new Error("No valid web tabs found.");
+                }
+
+                await updateWorkspace(command.workspace, currentTabs);
 
                 setStatus(
-                    `✅ "${command.workspace}" updated!`,
-                    "success"
+                    `${warningPrefix}Updated "${command.workspace}" with current tabs.`,
+                    successType
                 );
 
                 await loadWorkspaces();
-
                 break;
             }
 
-
             default:
-
-                setStatus(
-                    "❌ Unsupported command.",
-                    "error"
-                );
-
+                setStatus(warningPrefix + "Unsupported command.", "error");
         }
 
         promptInput.value = "";
 
     } catch (error) {
-
-        console.error("TabNest execution error:", error);
-
-        setStatus(
-            "❌ " + error.message,
-            "error"
-        );
-
+        console.error("TabNest execution error:", error.message);
+        setStatus(error.message, "error");
     } finally {
-
         executeButton.disabled = false;
-
     }
-
 }
-
 
 executeButton.addEventListener("click", executeCommand);
 
-
-// Enter key support
 promptInput.addEventListener("keydown", event => {
-
     if (event.key === "Enter") {
         executeCommand();
     }
-
 });
 
 
@@ -400,49 +662,46 @@ promptInput.addEventListener("keydown", event => {
 // --------------------------------------------------
 
 async function loadWorkspaces() {
-
     const workspaces = await getAllWorkspaces();
-
-    const list = document.getElementById("workspaceList");
-
-    list.replaceChildren();
+    workspaceList.replaceChildren();
 
     const names = Object.keys(workspaces);
 
     if (names.length === 0) {
-
         const empty = document.createElement("p");
-
         empty.className = "empty-state";
-
-        empty.textContent = "No workspaces saved yet.";
-
-        list.appendChild(empty);
-
+        empty.textContent = "No workspaces saved yet. Try saving your current tabs above.";
+        workspaceList.appendChild(empty);
         return;
     }
 
-
     for (const name of names) {
+        const savedTabs = Array.isArray(workspaces[name]) ? workspaces[name] : [];
 
         const card = document.createElement("div");
-
         card.className = "workspace-card";
 
-        const title = document.createElement("span");
+        const info = document.createElement("div");
+        info.className = "workspace-info";
 
-        title.textContent = "📁 " + name;
+        const title = document.createElement("span");
+        title.className = "workspace-name";
+        title.textContent = name;
+        title.title = name;
+
+        const meta = document.createElement("span");
+        meta.className = "workspace-meta";
+        meta.textContent = `${savedTabs.length} tab${savedTabs.length === 1 ? "" : "s"}`;
+
+        info.append(title, meta);
 
         const openButton = document.createElement("button");
-
+        openButton.type = "button";
         openButton.className = "workspace-open";
-
         openButton.textContent = "Open";
 
         openButton.addEventListener("click", async () => {
-
             try {
-
                 const workspace = await getWorkspace(name);
 
                 if (!workspace) {
@@ -450,26 +709,18 @@ async function loadWorkspaces() {
                 }
 
                 const count = await openWorkspaceTabs(workspace);
-
                 setStatus(
-                    `🚀 Opened ${name} (${count} tabs).`,
+                    `Opened "${name}" (${count} tab${count === 1 ? "" : "s"}).`,
                     "success"
                 );
-
             } catch (error) {
-
-                setStatus("❌ " + error.message, "error");
-
+                setStatus(error.message, "error");
             }
-
         });
 
-        card.append(title, openButton);
-
-        list.appendChild(card);
-
+        card.append(info, openButton);
+        workspaceList.appendChild(card);
     }
-
 }
 
 
@@ -478,21 +729,18 @@ async function loadWorkspaces() {
 // --------------------------------------------------
 
 async function initialize() {
-
     try {
-
+        await TabNestTheme.loadSavedTheme();
         await loadSettings();
-
         await loadWorkspaces();
-
-        setStatus("Ready");
-
+        setStatus("Ready", "normal");
     } catch (error) {
-
-        setStatus("❌ Initialization failed: " + error.message, "error");
-
+        setStatus(`Initialization failed: ${error.message}`, "error");
+    } finally {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.add("theme-ready");
+        });
     }
-
 }
 
 initialize();
