@@ -275,7 +275,6 @@ TabNest/
 │   └── icon128.png
 │
 ├── ai.js
-├── background.js
 ├── manifest.json
 ├── popup.css
 ├── popup.html
