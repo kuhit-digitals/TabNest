@@ -1,87 +1,56 @@
+# TabNest
+
 <p align="center">
   <img src="assets/banner.png" alt="TabNest Banner" width="100%">
 </p>
+
 <div align="center">
 
-# 🪺 TabNest
+### Save. Organize. Restore.
 
-### 🚀 AI-Powered Browser Workspace Manager
-
-#### Save • Organize • Restore Browser Workspaces Using Natural Language
+**A smarter way to manage browser workspaces using natural language.**
 
 <p>
   <img src="https://img.shields.io/badge/Chrome-Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white">
   <img src="https://img.shields.io/badge/Manifest-V3-34A853?style=for-the-badge">
   <img src="https://img.shields.io/badge/JavaScript-ES6-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black">
-  <img src="https://img.shields.io/badge/Google-Gemini-4285F4?style=for-the-badge&logo=google">
-  <img src="https://img.shields.io/badge/Hackathon-NYC_CodeQuest_2026-EA4335?style=for-the-badge">
+  <img src="https://img.shields.io/badge/AI-Bring_Your_Own_Key-8B5CF6?style=for-the-badge">
 </p>
 
-### 🌟 Built with AI to make browser workspace management effortless.
+**Your browser. Your workspaces. Your choice of AI.**
 
 </div>
 
 ---
 
-# 📚 Table of Contents
+## 📚 Table of Contents
 
-- [📖 About](#-about)
-- [💡 Why TabNest?](#-why-tabnest)
-- [✨ Features](#-features)
-- [🛠 Tech Stack](#-tech-stack)
-- [⚙️ How It Works](#️-how-it-works)
-- [📸 Screenshots](#-screenshots)
-- [🎥 Demo](#-demo)
-- [📂 Project Structure](#-project-structure)
-- [🚀 Installation](#-installation)
-- [💬 Example Commands](#-example-commands)
-- [🗺 Future Roadmap](#-future-roadmap)
-- [🙏 Acknowledgements](#-acknowledgements)
-- [📄 License](#-license)
-
----
-## 🚀 What's New in TabNest v2.0
-
-TabNest just got a major upgrade! Version 2 introduces more flexibility, smarter command handling, and the ability to connect your own AI provider.
-
-### ✨ New Features & Improvements
-
-- **🔌 Bring Your Own AI API:** Connect your own AI provider using an API key, endpoint, and model name.
-- **🤖 Custom AI Integration:** Use supported OpenAI-compatible APIs instead of being restricted to one built-in provider.
-- **⚡ Offline Command Processing:** TabNest includes a built-in command parser, so basic workspace operations can work without an external AI API.
-- **🧠 Smarter Command Understanding:** Improved natural-language recognition for saving, opening, renaming, updating, and deleting workspaces.
-- **🔄 Automatic Offline Fallback:** If your custom AI request fails, TabNest can fall back to its local command parser.
-- **⚙️ AI Configuration Panel:** Switch between offline and custom AI modes, configure your endpoint, choose a model, and test your connection.
-- **🗂️ Improved Workspace Management:** Better handling of saved workspaces and browser tabs.
-- **🔐 Permission-Based API Access:** Request access to the API host when connecting a custom provider.
-
-### 🆚 Version 1 vs Version 2
-
-| Feature | v1.0 | v2.0 |
-|---|---|---|
-| AI integration | Built-in Gemini integration | Configurable AI provider |
-| API configuration | Fixed | Custom endpoint, key & model |
-| Offline commands | No | Yes |
-| AI failure fallback | No | Yes |
-| Command recognition | Basic | Improved |
-| AI settings panel | No | Yes |
-
-### 💡 Why This Upgrade?
-
-TabNest v2 is designed to give users more control over how they interact with their browser workspaces. Instead of depending on a single AI provider, users can choose a supported provider or use the built-in offline command parser.
-
-**Your browser. Your workspaces. Your choice of AI.**
+- [About](#-about)
+- [Why TabNest?](#-why-tabnest)
+- [Features](#-features)
+- [AI and Offline Mode](#-ai-and-offline-mode)
+- [Tech Stack](#-tech-stack)
+- [How It Works](#-how-it-works)
+- [Screenshots](#-screenshots)
+- [Demo](#-demo)
+- [Installation](#-installation)
+- [Example Commands](#-example-commands)
+- [Project Structure](#-project-structure)
+- [Roadmap](#-roadmap)
+- [Privacy and Security](#-privacy-and-security)
+- [Acknowledgements](#-acknowledgements)
 
 ---
 
-*TabNest v2.0 — Smarter workspace management, with more freedom.*
+## 📖 About
 
----
-# 📖 About
+TabNest is a Chrome extension designed to make browser workspace management easier.
 
-TabNest is an **AI-powered Chrome Extension** that allows users to save, organize, update, and restore browser workspaces using simple natural language commands.
+It allows you to save, organize, update, rename, delete and restore browser workspaces using simple natural language commands.
 
-Instead of manually creating bookmarks or remembering dozens of tabs, simply type commands like:
+Instead of manually bookmarking individual websites or reopening tabs one by one, you can manage entire browsing sessions through one interface.
+
+For example:
 
 ```text
 Save current tabs as Study
@@ -90,180 +59,185 @@ Open Study
 
 Rename Study to Semester 1
 
-Delete Shopping
-
 Add current tabs to Study
+
+Delete Shopping
 ```
 
-TabNest understands the user's intent using **Google Gemini AI** and performs the requested action automatically.
+TabNest combines local command processing with optional AI integration to make workspace management more flexible.
 
 ---
 
-# 💡 Why TabNest?
+## 💡 Why TabNest?
 
-Managing browser tabs becomes difficult when working on multiple projects, studying different subjects, or researching online.
+We often keep dozens of browser tabs open while studying, researching, coding or working on different projects.
 
-Closing Chrome or restarting a laptop often results in losing an entire workflow.
+Managing those tabs manually can become frustrating.
 
-Traditional bookmarks save only individual websites—not complete workspaces.
+Traditional bookmarks are useful, but they don't provide a simple way to save and restore an entire working session.
 
-**TabNest solves this by allowing users to save and restore complete browser sessions using natural language.**
-
----
-
-# ✨ Features
-
-| 🚀 Feature | Description |
-|------------|-------------|
-| 🤖 AI Natural Language Commands | Understands commands using Google Gemini |
-| 💾 Save Workspace | Save all currently opened tabs |
-| 🚀 Restore Workspace | Instantly reopen saved workspaces |
-| ✏️ Rename Workspace | Rename saved workspaces anytime |
-| 🗑 Delete Workspace | Remove unnecessary workspaces |
-| ➕ Update Workspace | Add current tabs to existing workspaces |
-| 📋 Workspace Manager | View all saved workspaces |
-| 🚫 Duplicate Prevention | Avoid duplicate tabs while updating |
+**TabNest solves this problem by turning browser workspace management into simple commands.**
 
 ---
 
-# 🛠 Tech Stack
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| 💾 Save Workspace | Save currently opened browser tabs |
+| 🚀 Restore Workspace | Reopen a saved workspace |
+| ✏️ Rename Workspace | Change workspace names |
+| 🗑️ Delete Workspace | Remove saved workspaces |
+| ➕ Update Workspace | Add current tabs to an existing workspace |
+| 🤖 Natural Language | Manage workspaces using everyday commands |
+| ⚡ Offline Mode | Process supported commands without an external AI API |
+| 🔌 Custom AI | Connect your preferred supported AI provider |
+| 🔄 Fallback Processing | Fall back to local parsing when AI processing fails |
+| 🎨 Themes | Customize the extension's appearance |
+| 🗂️ Workspace Management | View and manage saved workspaces |
+
+---
+
+## 🤖 AI and Offline Mode
+
+TabNest is designed to offer flexibility instead of depending entirely on one AI provider.
+
+### Offline Mode
+
+TabNest includes a local command parser that handles supported workspace operations without requiring an external AI API.
+
+### Bring Your Own AI
+
+Users can configure their preferred supported AI provider through the Settings panel.
+
+Configuration includes:
+
+- API endpoint
+- API key
+- Model selection
+
+TabNest can also fall back to its local parser when an AI request fails.
+
+**Your AI configuration stays under your control.**
+
+---
+
+## 🛠 Tech Stack
 
 | Category | Technologies |
-|----------|--------------|
-| Frontend | HTML5 • CSS3 • Vanilla JavaScript |
-| Browser APIs | Chrome Tabs API • Chrome Storage API |
-| Extension | Chrome Extension Manifest V3 |
-| Artificial Intelligence | Google Gemini API |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript |
+| Browser APIs | Chrome Tabs API, Chrome Storage API |
+| Extension Architecture | Chrome Extension Manifest V3 |
+| AI Integration | Configurable AI API endpoints |
+| Local Processing | JavaScript command parser |
+| Version Control | Git and GitHub |
 
 ---
 
-# ⚙️ How It Works
+## ⚙️ How It Works
 
 ```text
-          👤 User
-
-             │
-
-             ▼
-
-   Natural Language Command
-
-             │
-
-             ▼
-
-      Google Gemini AI
-
-             │
-
-             ▼
-
-      Structured JSON Output
-
-             │
-
-             ▼
-
-      Command Processing
-
-             │
-
-             ▼
-
- Chrome Tabs API + Storage API
-
-             │
-
-             ▼
-
- Workspace Saved / Opened
+       USER
+         |
+         ▼
+ Natural Language Command
+         |
+         ▼
+  Command Processing
+         |
+    ┌────┴────┐
+    ▼         ▼
+ Local AI    External AI
+ Parser      Provider
+    │         │
+    └────┬────┘
+         ▼
+  Structured Command
+         |
+         ▼
+  Workspace Manager
+         |
+    ┌────┴────┐
+    ▼         ▼
+ Chrome Tabs  Chrome Storage
+    │         │
+    └────┬────┘
+         ▼
+ Workspace Action
 ```
 
 ---
 
-# 📸 Screenshots
+## 📸 Screenshots
 
 <div align="center">
 
-| Home | AI Command |
-|:----:|:----------:|
-| <img src="assets/home.png" width="420"> | <img src="assets/command.png" width="420"> |
+| Home Interface | AI Command |
+|:---:|:---:|
+| <img src="assets/home.png" width="420" alt="TabNest home interface"> | <img src="assets/command.png" width="420" alt="TabNest command interface"> |
 
-| Output |
-|:------:|
-| <img src="assets/output.png" width="420"> |
+| Workspace Output |
+|:---:|
+| <img src="assets/output.png" width="420" alt="TabNest workspace output"> |
 
 </div>
 
-# 🎥 Demo
+---
+
+## 🎥 Demo
 
 <div align="center">
 
-## 📺 Watch TabNest in Action
+### See TabNest in Action
 
-[![🎬 Full Demo](https://img.shields.io/badge/▶️_Full_Project_Demo-Watch_Here-red?style=for-the-badge)](https://www.youtube.com/watch?v=PlbmFMz2Avk)
+[![Full Project Demo](https://img.shields.io/badge/▶️_Full_Project_Demo-Watch_Here-red?style=for-the-badge)](https://www.youtube.com/watch?v=PlbmFMz2Avk)
 
-[![⚡ Short Demo](https://img.shields.io/badge/⚡_60_Second_Demo-Watch_Here-blue?style=for-the-badge)](https://youtube.com/shorts/wQXzRMaGhj4?si=PklpaEVo1nc-OB8n)
+[![Short Demo](https://img.shields.io/badge/⚡_60_Second_Demo-Watch_Here-blue?style=for-the-badge)](https://youtube.com/shorts/wQXzRMaGhj4)
 
 </div>
 
-> 🚧 Demo videos are available
-
 ---
 
-# 📂 Project Structure
+## 🚀 Installation
 
-```text
-TabNest/
-│
-├── manifest.json
-├── popup.html
-├── popup.css
-├── popup.js
-├── tabs.js
-├── storage.js
-├── ai.js
-│
-├── icons/
-│
-├── README.md
-│
-└── assets/
-```
+You can run TabNest locally using Chrome's Developer Mode.
 
----
-
-# 🚀 Installation
-
-### 1️⃣ Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/kuhit-digitals/TabNest.git
 ```
 
-### 2️⃣ Open Chrome
+### 2. Open Chrome Extensions
 
-```
+Navigate to:
+
+```text
 chrome://extensions
 ```
 
-### 3️⃣ Enable **Developer Mode**
+### 3. Enable Developer Mode
 
-### 4️⃣ Click **Load unpacked**
+Turn on Developer Mode in the Chrome Extensions page.
 
-### 5️⃣ Select the project folder
+### 4. Load TabNest
 
-### 6️⃣ Add your Google Gemini API Key inside
+Click **Load unpacked** and select the cloned TabNest project folder.
 
-```
-ai.js
-```
+### 5. Configure AI (Optional)
 
-### 7️⃣ Start using TabNest 🚀
+Open TabNest's Settings panel and configure your preferred supported AI provider.
+
+You can also use the built-in offline command processing without configuring an external AI provider.
+
+### 6. Start managing your workspaces!
 
 ---
 
-# 💬 Example Commands
+## 💬 Example Commands
+
+Try commands such as:
 
 ```text
 Save current tabs as Study
@@ -272,9 +246,9 @@ Open Study
 
 Rename Study to Semester 1
 
-Delete Semester 1
-
 Add current tabs to Study
+
+Delete Semester 1
 
 Save current tabs as Web Development
 
@@ -283,10 +257,43 @@ Open Web Development
 
 ---
 
-# 🗺 Future Roadmap
+## 📂 Project Structure
+
+```text
+TabNest/
+│
+├── assets/
+│   ├── banner.png
+│   ├── command.png
+│   ├── home.png
+│   └── output.png
+│
+├── icons/
+│   ├── icon16.png
+│   ├── icon32.png
+│   ├── icon48.png
+│   └── icon128.png
+│
+├── ai.js
+├── background.js
+├── manifest.json
+├── popup.css
+├── popup.html
+├── popup.js
+├── storage.js
+├── tabs.js
+├── theme.js
+└── README.md
+```
+
+---
+
+## 🗺️ Roadmap
+
+Some ideas being considered for future development:
 
 - ☁️ Cloud Synchronization
-- 📤 Import / Export Workspaces
+- 📤 Workspace Import and Export
 - 🔍 Workspace Search
 - 🤖 AI Workspace Suggestions
 - 🎤 Voice Commands
@@ -296,34 +303,38 @@ Open Web Development
 
 ---
 
-# 🙏 Acknowledgements
+## 🔐 Privacy and Security
 
-This project was developed for **NYC CodeQuest 2026**.
+TabNest is designed with user control in mind.
 
-Special thanks to:
+- Workspace information is stored locally using Chrome storage.
+- API credentials are stored locally in the extension's settings.
+- External AI requests are made when users configure and use an AI provider.
+- Only the command sent for AI processing is transmitted to the selected provider.
 
-- 💙 Google Gemini API
-- 🌐 Chrome Extension APIs
-- 🚀 NYC CodeQuest Organizers
-
-for providing the opportunity to build innovative solutions.
+Review the provider's privacy policy before connecting an external AI service.
 
 ---
 
-# 📄 License
+## 🙏 Acknowledgements
 
-This project was created for educational and hackathon purposes as part of **NYC CodeQuest 2026**.
+Built using:
+
+- Google Chrome Extension APIs
+- JavaScript
+- Supported AI provider APIs
+- Open-source developer tools
 
 ---
 
 <div align="center">
 
-## ⭐ If you enjoyed this project, consider giving it a Star!
+### Made with ❤️ and a lot of debugging.
 
-### Made with ❤️ by **Phoenix Forge**
+**TabNest**
 
-*"Forging Ideas Into Reality."*
+*Save • Organize • Restore*
 
-🚀 NYC CodeQuest 2026
+If you find TabNest useful, consider giving this repository a ⭐.
 
 </div>
