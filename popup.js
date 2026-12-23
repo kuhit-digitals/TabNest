@@ -38,6 +38,8 @@ const testConnectionButton = document.getElementById("testConnection");
 const clearApiKeyButton = document.getElementById("clearApiKey");
 
 let hasSavedApiKey = false;
+let savedProvider = null;
+let savedEndpointOrigin = null;
 let activePanel = null; // null | "theme" | "api"
 
 
@@ -314,6 +316,10 @@ async function loadSettings() {
     apiModel.placeholder = info.modelPlaceholder;
 
     apiKeyInput.value = "";
+    savedProvider = config.provider;
+    savedEndpointOrigin = config.endpoint
+        ? TabNestAI.getSafeOrigin(config.endpoint, config.provider, config.model)
+        : null;
     updateKeyUI(config.hasApiKey);
     updateModeBadge(config);
     syncApiFieldsVisibility();
@@ -369,12 +375,23 @@ saveSettingsButton.addEventListener("click", async () => {
             if (!model) {
                 throw new Error("Please enter a model name.");
             }
-            if (!enteredKey && !hasSavedApiKey) {
-                throw new Error("Please enter your API key.");
+
+            const validatedUrl = TabNestAI.buildValidatedUrl(endpoint, provider, model);
+            const targetChanged =
+                provider !== savedProvider ||
+                !savedEndpointOrigin ||
+                validatedUrl.origin !== savedEndpointOrigin;
+
+            if (!enteredKey && (!hasSavedApiKey || targetChanged)) {
+                throw new Error(
+                    targetChanged && hasSavedApiKey
+                        ? "Provider or endpoint changed. Please enter a new API key."
+                        : "Please enter your API key."
+                );
             }
 
             // Ensure host permission inside this direct user click handler.
-            await TabNestAI.requestHostPermission(endpoint, provider, model);
+            await TabNestAI.requestHostPermission(validatedUrl.toString(), provider, model);
         }
 
         const saved = await TabNestAI.saveConfig({
@@ -387,6 +404,10 @@ saveSettingsButton.addEventListener("click", async () => {
 
         // Clear the input immediately so the key is never displayed after saving.
         apiKeyInput.value = "";
+        savedProvider = saved.provider;
+        savedEndpointOrigin = saved.endpoint
+            ? TabNestAI.getSafeOrigin(saved.endpoint, saved.provider, saved.model)
+            : null;
         resetKeyVisibility();
         updateKeyUI(saved.hasApiKey);
         updateModeBadge(saved);
@@ -440,17 +461,27 @@ testConnectionButton.addEventListener("click", async () => {
             throw new Error("Please enter both an API endpoint and model name.");
         }
 
-        if (!enteredKey && !hasSavedApiKey) {
-            throw new Error("Please enter an API key to test.");
+        const validatedUrl = TabNestAI.buildValidatedUrl(endpoint, provider, model);
+        const targetChanged =
+            provider !== savedProvider ||
+            !savedEndpointOrigin ||
+            validatedUrl.origin !== savedEndpointOrigin;
+
+        if (!enteredKey && (!hasSavedApiKey || targetChanged)) {
+            throw new Error(
+                targetChanged && hasSavedApiKey
+                    ? "Provider or endpoint changed. Please enter a new API key to test."
+                    : "Please enter an API key to test."
+            );
         }
 
         // Request permission if needed for custom hosts (no-op for granted hosts).
-        await TabNestAI.requestHostPermission(endpoint, provider, model);
+        await TabNestAI.requestHostPermission(validatedUrl.toString(), provider, model);
 
         // Test WITHOUT overwriting saved configuration.
         const result = await TabNestAI.testConnection({
             provider,
-            endpoint,
+            endpoint: validatedUrl.toString(),
             model,
             apiKey: enteredKey
         });
@@ -489,6 +520,10 @@ clearApiKeyButton.addEventListener("click", async () => {
 
         apiKeyInput.value = "";
         aiEnabled.value = "false";
+        savedProvider = updated.provider;
+        savedEndpointOrigin = updated.endpoint
+            ? TabNestAI.getSafeOrigin(updated.endpoint, updated.provider, updated.model)
+            : null;
         resetKeyVisibility();
         updateKeyUI(false);
         updateModeBadge(updated);
@@ -530,6 +565,30 @@ async function executeCommand() {
         if (command.needsClarification) {
             setStatus(warningPrefix + command.message, "warning");
             return;
+        }
+
+        const isFallback = command.source === "offline-fallback";
+        const mutatingActions = new Set(["save", "update", "rename", "delete"]);
+
+        if (isFallback && mutatingActions.has(command.action) && command.action !== "delete") {
+            let summary = "";
+
+            if (command.action === "save") {
+                summary = `Save your current tabs as "${command.workspace}"`;
+            } else if (command.action === "update") {
+                summary = `Add your current tabs to "${command.workspace}"`;
+            } else if (command.action === "rename") {
+                summary = `Rename "${command.oldName}" to "${command.newName}"`;
+            }
+
+            const confirmedFallback = window.confirm(
+                `AI was unavailable (${command.warning || "request failed"}). The offline parser interpreted your command as:\n\n${summary}\n\nProceed?`
+            );
+
+            if (!confirmedFallback) {
+                setStatus(warningPrefix + "Action cancelled.", "warning");
+                return;
+            }
         }
 
         switch (command.action) {
@@ -583,7 +642,9 @@ async function executeCommand() {
                 }
 
                 const confirmed = window.confirm(
-                    `Are you sure you want to delete "${entry.name}"?`
+                    isFallback
+                        ? `AI was unavailable (${command.warning || "request failed"}). The offline parser interpreted your command as deleting "${entry.name}".\n\nAre you sure you want to delete "${entry.name}"?`
+                        : `Are you sure you want to delete "${entry.name}"?`
                 );
 
                 if (!confirmed) {

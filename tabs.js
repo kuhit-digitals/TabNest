@@ -3,6 +3,14 @@
    TABNEST TAB MANAGER
 ========================================== */
 
+function getSafeLogHost(rawUrl) {
+    try {
+        return new URL(rawUrl).hostname || "invalid-url";
+    } catch {
+        return "invalid-url";
+    }
+}
+
 async function getCurrentTabs() {
 
     const tabs = await chrome.tabs.query({
@@ -56,7 +64,7 @@ async function openWorkspaceTabs(workspace) {
             opened++;
         } catch (error) {
             lastError = error;
-            console.warn("TabNest failed to open tab:", tab.url, error && error.message ? error.message : error);
+            console.warn("TabNest failed to open tab:", getSafeLogHost(tab.url), error && error.message ? error.message : error);
         }
     }
 

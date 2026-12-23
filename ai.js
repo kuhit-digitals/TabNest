@@ -697,8 +697,7 @@ STRICT RULES:
 
         const isLocalhost = [
             "localhost",
-            "127.0.0.1",
-            "[::1]"
+            "127.0.0.1"
         ].includes(url.hostname);
 
         if (
@@ -706,7 +705,7 @@ STRICT RULES:
             !(url.protocol === "http:" && isLocalhost)
         ) {
             throw new Error(
-                "Use HTTPS for remote APIs. HTTP is only allowed for localhost."
+                "Use HTTPS for remote APIs. HTTP is only allowed for localhost or 127.0.0.1."
             );
         }
 
@@ -788,6 +787,56 @@ STRICT RULES:
         };
     }
 
+    function getSafeOrigin(endpoint, provider, model) {
+        try {
+            return buildValidatedUrl(endpoint, provider, model).origin;
+        } catch {
+            return null;
+        }
+    }
+
+    function getOriginPattern(url) {
+        return `${url.origin}/*`;
+    }
+
+    async function revokeUnusedHostPermissions(activeEndpoint, activeProvider, activeModel) {
+        if (
+            typeof chrome === "undefined" ||
+            !chrome.permissions ||
+            typeof chrome.permissions.getAll !== "function" ||
+            typeof chrome.permissions.remove !== "function"
+        ) {
+            return { removed: [] };
+        }
+
+        let keepOrigin = null;
+
+        if (activeEndpoint) {
+            try {
+                keepOrigin = getOriginPattern(
+                    buildValidatedUrl(activeEndpoint, activeProvider, activeModel)
+                );
+            } catch {
+                keepOrigin = null;
+            }
+        }
+
+        try {
+            const current = await chrome.permissions.getAll();
+            const origins = Array.isArray(current?.origins) ? current.origins : [];
+            const originsToRemove = origins.filter(origin => origin !== keepOrigin);
+
+            if (originsToRemove.length === 0) {
+                return { removed: [] };
+            }
+
+            await chrome.permissions.remove({ origins: originsToRemove });
+            return { removed: originsToRemove };
+        } catch {
+            return { removed: [] };
+        }
+    }
+
     async function saveConfig(config) {
         const existing = await getConfig();
 
@@ -801,11 +850,7 @@ STRICT RULES:
             ? config.apiKey.trim()
             : "";
 
-        const apiKey = config.clearKey
-            ? ""
-            : (rawKey || existing.apiKey);
-
-        const endpoint = typeof config.endpoint === "string" && config.endpoint.trim()
+        const rawEndpoint = typeof config.endpoint === "string" && config.endpoint.trim()
             ? config.endpoint.trim()
             : providerInfo.endpoint;
 
@@ -813,8 +858,47 @@ STRICT RULES:
             ? config.model.trim()
             : providerInfo.model;
 
+        const wantsEnabled = Boolean(config.enabled);
+
+        let endpoint = rawEndpoint;
+        let nextOrigin = null;
+
+        if (wantsEnabled || (typeof config.endpoint === "string" && config.endpoint.trim())) {
+            const validatedUrl = buildValidatedUrl(rawEndpoint, provider, model);
+            endpoint = validatedUrl.toString();
+            nextOrigin = validatedUrl.origin;
+        } else if (rawEndpoint) {
+            nextOrigin = getSafeOrigin(rawEndpoint, provider, model);
+        }
+
+        const existingOrigin = existing.endpoint
+            ? getSafeOrigin(existing.endpoint, existing.provider, existing.model)
+            : null;
+
+        const providerChanged = provider !== existing.provider;
+        const originChanged = !nextOrigin || !existingOrigin || nextOrigin !== existingOrigin;
+        const targetChanged = providerChanged || originChanged;
+
+        let apiKey;
+
+        if (config.clearKey) {
+            apiKey = "";
+        } else if (rawKey) {
+            apiKey = rawKey;
+        } else if (existing.apiKey && targetChanged) {
+            if (wantsEnabled) {
+                throw new Error(
+                    "Provider or endpoint changed. Please enter a new API key for this provider."
+                );
+            }
+            // In Offline Mode, drop the previous key instead of carrying it over to a new endpoint.
+            apiKey = "";
+        } else {
+            apiKey = existing.apiKey;
+        }
+
         const normalized = {
-            enabled: Boolean(config.enabled) && Boolean(apiKey),
+            enabled: wantsEnabled && Boolean(apiKey),
             provider,
             endpoint,
             model,
@@ -824,6 +908,12 @@ STRICT RULES:
         await chrome.storage.local.set({
             [STORAGE_KEY]: normalized
         });
+
+        await revokeUnusedHostPermissions(
+            normalized.enabled ? normalized.endpoint : null,
+            normalized.provider,
+            normalized.model
+        );
 
         return {
             enabled: normalized.enabled,
@@ -847,6 +937,8 @@ STRICT RULES:
             }
         });
 
+        await revokeUnusedHostPermissions(null);
+
         return {
             enabled: false,
             provider: existing.provider,
@@ -863,21 +955,36 @@ STRICT RULES:
 
     async function hasHostPermission(endpoint, provider, model) {
         const url = buildValidatedUrl(endpoint, provider, model);
-        const origin = url.origin + "/*";
+        const origin = getOriginPattern(url);
 
-        if (!chrome.permissions || !chrome.permissions.contains) {
-            return true;
+        if (
+            typeof chrome === "undefined" ||
+            !chrome.permissions ||
+            typeof chrome.permissions.contains !== "function"
+        ) {
+            return false;
         }
 
-        return chrome.permissions.contains({ origins: [origin] });
+        try {
+            return Boolean(await chrome.permissions.contains({ origins: [origin] }));
+        } catch {
+            return false;
+        }
     }
 
     async function requestHostPermission(endpoint, provider, model) {
         const url = buildValidatedUrl(endpoint, provider, model);
-        const origin = url.origin + "/*";
+        const origin = getOriginPattern(url);
 
-        if (!chrome.permissions || !chrome.permissions.contains) {
-            return url.toString();
+        if (
+            typeof chrome === "undefined" ||
+            !chrome.permissions ||
+            typeof chrome.permissions.contains !== "function" ||
+            typeof chrome.permissions.request !== "function"
+        ) {
+            throw new Error(
+                "Permission API is unavailable. Cannot verify host access."
+            );
         }
 
         const alreadyGranted = await chrome.permissions.contains({
@@ -1206,19 +1313,51 @@ STRICT RULES:
     async function testConnection(candidateConfig = null) {
         const stored = await getConfig();
 
-        const config = candidateConfig
-            ? {
-                enabled: true,
-                provider: candidateConfig.provider || stored.provider,
-                endpoint: (candidateConfig.endpoint || "").trim() || getProviderInfo(candidateConfig.provider || stored.provider).endpoint,
-                model: (candidateConfig.model || "").trim() || getProviderInfo(candidateConfig.provider || stored.provider).model,
-                apiKey: (candidateConfig.apiKey || "").trim() || stored.apiKey
-            }
-            : stored;
+        const provider = candidateConfig?.provider || stored.provider;
+        const providerInfo = getProviderInfo(provider);
+        const rawEndpoint = candidateConfig
+            ? ((candidateConfig.endpoint || "").trim() || providerInfo.endpoint)
+            : stored.endpoint;
+        const model = candidateConfig
+            ? ((candidateConfig.model || "").trim() || providerInfo.model)
+            : stored.model;
+        const enteredKey = candidateConfig
+            ? (candidateConfig.apiKey || "").trim()
+            : "";
 
-        if (!config.apiKey) {
+        const validatedUrl = buildValidatedUrl(rawEndpoint, provider, model);
+
+        let apiKey = enteredKey;
+
+        if (!apiKey) {
+            const storedOrigin = stored.endpoint
+                ? getSafeOrigin(stored.endpoint, stored.provider, stored.model)
+                : null;
+            const targetChanged =
+                provider !== stored.provider ||
+                !storedOrigin ||
+                validatedUrl.origin !== storedOrigin;
+
+            if (stored.apiKey && targetChanged) {
+                throw new Error(
+                    "Provider or endpoint changed. Please enter a new API key to test."
+                );
+            }
+
+            apiKey = stored.apiKey;
+        }
+
+        if (!apiKey) {
             throw new Error("Please enter an API key first.");
         }
+
+        const config = {
+            enabled: true,
+            provider,
+            endpoint: validatedUrl.toString(),
+            model,
+            apiKey
+        };
 
         const startedAt = Date.now();
         const response = await askCustomAI("Open Test Workspace", config);
@@ -1309,6 +1448,8 @@ STRICT RULES:
         clearApiKey,
         hasHostPermission,
         requestHostPermission,
+        revokeUnusedHostPermissions,
+        getSafeOrigin,
         buildValidatedUrl,
         testConnection,
         extractJSON,
