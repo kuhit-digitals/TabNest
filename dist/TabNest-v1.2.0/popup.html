@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TabNest</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="theme.js"></script>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header class="app-header">
+            <div class="brand">
+                <h1>
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+                            <rect x="3" y="14" width="8" height="6" rx="2"></rect>
+                            <rect x="13" y="14" width="8" height="6" rx="2"></rect>
+                        </svg>
+                    </span>
+                    TabNest
+                </h1>
+                <p class="subtitle">Never lose your browser context.</p>
+            </div>
+
+            <div class="header-actions">
+                <button
+                    id="settingsMenuBtn"
+                    class="icon-btn"
+                    type="button"
+                    aria-label="Settings"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="settingsMenu"
+                    title="Settings"
+                >
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+
+                <div
+                    id="settingsMenu"
+                    class="dropdown-menu"
+                    role="menu"
+                    hidden
+                >
+                    <button
+                        id="openApiPanelBtn"
+                        class="menu-item"
+                        type="button"
+                        role="menuitem"
+                    >
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="7.5" cy="15.5" r="4.5"></circle>
+                            <path d="M10.7 12.3L21 2"></path>
+                            <path d="M18 5l3 3"></path>
+                            <path d="M15 8l2 2"></path>
+                        </svg>
+                        <span>Add / Manage API Key</span>
+                    </button>
+
+                    <button
+                        id="openThemePanelBtn"
+                        class="menu-item"
+                        type="button"
+                        role="menuitem"
+                    >
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="13.5" cy="6.5" r="1"></circle>
+                            <circle cx="17.5" cy="10.5" r="1"></circle>
+                            <circle cx="8.5" cy="7.5" r="1"></circle>
+                            <circle cx="6.5" cy="12.5" r="1"></circle>
+                            <path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-1a1.5 1.5 0 0 1 1.5-1.5H17a5 5 0 0 0 5-5A10 10 0 0 0 12 2z"></path>
+                        </svg>
+                        <span>Select Theme</span>
+                    </button>
+
+                    <button
+                        id="clearAllDataBtn"
+                        class="menu-item menu-item-danger"
+                        type="button"
+                        role="menuitem"
+                    >
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                            <path d="M10 11v6"></path>
+                            <path d="M14 11v6"></path>
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                        </svg>
+                        <span>Clear All Local Data</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main id="mainView">
+
+            <section class="command-section">
+                <input
+                    id="prompt"
+                    type="text"
+                    placeholder="Try: Save current tabs as Study"
+                    autocomplete="off"
+                >
+
+                <button id="executeBtn" class="primary-btn" type="button">
+                    Execute Command
+                </button>
+            </section>
+
+            <div id="status" class="status-bar" role="status" aria-live="polite" data-type="normal">
+                Ready
+            </div>
+
+            <section class="workspace-section">
+                <div class="section-header">
+                    <h2>Your Workspaces</h2>
+                    <span id="modeBadge" class="mode-badge" title="Current command engine">Offline</span>
+                </div>
+
+                <div id="workspaceList"></div>
+            </section>
+
+        </main>
+
+        <!-- THEME SELECTION PANEL -->
+        <section
+            id="themePanel"
+            class="sub-panel"
+            aria-label="Select Theme"
+            hidden
+        >
+            <div class="panel-header">
+                <button
+                    id="closeThemePanelBtn"
+                    class="icon-btn panel-back-btn"
+                    type="button"
+                    aria-label="Back to workspaces"
+                    title="Back"
+                >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 18l-6-6 6-6"></path>
+                    </svg>
+                </button>
+                <div class="panel-title-group">
+                    <h2>Select Theme</h2>
+                    <p class="panel-subtitle">Choose your TabNest appearance</p>
+                </div>
+            </div>
+
+            <div id="themeGrid" class="theme-grid" role="radiogroup" aria-label="Available themes"></div>
+        </section>
+
+        <!-- API SETTINGS PANEL -->
+        <section
+            id="apiPanel"
+            class="sub-panel"
+            aria-label="API Key Settings"
+            hidden
+        >
+            <div class="panel-header">
+                <button
+                    id="closeApiPanelBtn"
+                    class="icon-btn panel-back-btn"
+                    type="button"
+                    aria-label="Back to workspaces"
+                    title="Back"
+                >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 18l-6-6 6-6"></path>
+                    </svg>
+                </button>
+                <div class="panel-title-group">
+                    <h2>API Settings</h2>
+                    <p class="panel-subtitle">Bring your own AI API key</p>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="aiEnabled">Command Mode</label>
+                <select id="aiEnabled">
+                    <option value="false">Offline Mode (Built-in Parser)</option>
+                    <option value="true">Custom AI API</option>
+                </select>
+            </div>
+
+            <div id="apiFieldsGroup">
+                <div class="form-group">
+                    <label for="apiProvider">AI Provider</label>
+                    <select id="apiProvider">
+                        <option value="gemini">Google Gemini</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="groq">Groq</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="custom">Custom (OpenAI-Compatible)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="apiEndpoint">API Endpoint</label>
+                    <input
+                        id="apiEndpoint"
+                        type="url"
+                        placeholder="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="apiModel">Model Name</label>
+                    <input
+                        id="apiModel"
+                        type="text"
+                        placeholder="gemini-2.5-flash"
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="apiKey">API Key</label>
+                        <span id="keyStatusBadge" class="key-badge" data-saved="false">Not set</span>
+                    </div>
+
+                    <div class="password-field">
+                        <input
+                            id="apiKey"
+                            type="password"
+                            placeholder="Enter your API key"
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+                        <button
+                            id="toggleKeyVisibility"
+                            class="key-toggle-btn"
+                            type="button"
+                            aria-label="Show API key"
+                            aria-pressed="false"
+                            title="Show API key"
+                        >
+                            <svg class="icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"></path>
+                                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"></path>
+                                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="apiStatus" class="panel-status" role="status" aria-live="polite" hidden></div>
+
+            <div class="panel-actions">
+                <button id="saveSettings" class="primary-btn" type="button">
+                    Save API Key
+                </button>
+                <button id="testConnection" class="secondary-btn" type="button">
+                    Test Connection
+                </button>
+                <button id="clearApiKey" class="ghost-danger-btn" type="button" hidden>
+                    Remove Saved Key
+                </button>
+            </div>
+
+            <p class="help-text">
+                Your key is stored locally in Chrome storage and is never shown again after saving. Only use on a trusted browser profile.
+            </p>
+        </section>
+
+    </div>
+
+    <script src="tabs.js"></script>
+    <script src="storage.js"></script>
+    <script src="ai.js"></script>
+    <script src="popup.js"></script>
+
+</body>
+</html>

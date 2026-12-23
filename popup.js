@@ -15,6 +15,7 @@ const settingsMenuBtn = document.getElementById("settingsMenuBtn");
 const settingsMenu = document.getElementById("settingsMenu");
 const openApiPanelBtn = document.getElementById("openApiPanelBtn");
 const openThemePanelBtn = document.getElementById("openThemePanelBtn");
+const clearAllDataBtn = document.getElementById("clearAllDataBtn");
 
 // Theme panel elements
 const themePanel = document.getElementById("themePanel");
@@ -160,6 +161,63 @@ openApiPanelBtn.addEventListener("click", () => {
 
 openThemePanelBtn.addEventListener("click", () => {
     showPanel("theme");
+});
+
+clearAllDataBtn.addEventListener("click", async () => {
+    closeMenu();
+
+    const confirmed = window.confirm(
+        "Clear all local TabNest data?\n\nThis will permanently delete:\n" +
+        "- All saved workspaces (names, tab titles, and URLs)\n" +
+        "- Saved AI provider settings and API key\n" +
+        "- Saved theme preference\n" +
+        "- Any granted optional AI host permissions\n\n" +
+        "Unrelated Chrome data will not be affected."
+    );
+
+    if (!confirmed) {
+        setStatus("Clear data cancelled.", "normal");
+        return;
+    }
+
+    try {
+        clearAllDataBtn.disabled = true;
+
+        await chrome.storage.local.remove([
+            WORKSPACE_KEY,
+            "tabnest_ai",
+            TabNestTheme.STORAGE_KEY
+        ]);
+
+        try {
+            localStorage.removeItem(TabNestTheme.STORAGE_KEY);
+        } catch {
+            // Ignore localStorage failures in restricted environments.
+        }
+
+        await TabNestAI.revokeUnusedHostPermissions(null);
+
+        apiKeyInput.value = "";
+        savedProvider = null;
+        savedEndpointOrigin = null;
+        hasSavedApiKey = false;
+
+        TabNestTheme.applyTheme(TabNestTheme.DEFAULT_THEME);
+        try {
+            localStorage.removeItem(TabNestTheme.STORAGE_KEY);
+        } catch {
+            // Ignore localStorage failures in restricted environments.
+        }
+        await loadSettings();
+        await loadWorkspaces();
+        showPanel(null);
+
+        setStatus("All local TabNest data has been cleared.", "success");
+    } catch (error) {
+        setStatus(`Could not clear local data: ${error.message}`, "error");
+    } finally {
+        clearAllDataBtn.disabled = false;
+    }
 });
 
 closeThemePanelBtn.addEventListener("click", () => {
@@ -702,7 +760,10 @@ async function executeCommand() {
         promptInput.value = "";
 
     } catch (error) {
-        console.error("TabNest execution error:", error.message);
+        console.error(
+            "TabNest execution error:",
+            TabNestAI.sanitizeErrorMessage(error && error.message ? error.message : error)
+        );
         setStatus(error.message, "error");
     } finally {
         executeButton.disabled = false;

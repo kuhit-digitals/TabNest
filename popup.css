@@ -429,6 +429,29 @@ body {
     color: var(--accent);
 }
 
+.menu-item-danger {
+    color: var(--danger);
+    margin-top: 2px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 7px 7px;
+    padding-top: 10px;
+}
+
+.menu-item-danger svg {
+    color: var(--danger);
+}
+
+.menu-item-danger:hover,
+.menu-item-danger:focus-visible {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.menu-item-danger:hover svg,
+.menu-item-danger:focus-visible svg {
+    color: var(--danger);
+}
+
 :root[data-theme="neon"] .menu-item:hover svg,
 :root[data-theme="neon"] .menu-item:focus-visible svg {
     color: var(--accent-secondary);

@@ -302,16 +302,52 @@ Some ideas being considered for future development:
 
 ---
 
-## 🔐 Privacy and Security
+## 🔐 Privacy, Security & Permissions
 
-TabNest is designed with user control in mind.
+TabNest (`v1.2.0` by **Kuhit Digitals**) is designed with user control and minimal permissions in mind.
 
-- Workspace information is stored locally using Chrome storage.
-- API credentials are stored locally in the extension's settings.
-- External AI requests are made when users configure and use an AI provider.
-- Only the command sent for AI processing is transmitted to the selected provider.
+### Permissions Explained
 
-Review the provider's privacy policy before connecting an external AI service.
+| Permission | Type | Why It Is Needed |
+|---|---|---|
+| `tabs` | Required | Reads open `http(s)` tab titles and URLs in the current window when saving/updating workspaces, and creates/activates tabs when restoring a workspace. |
+| `storage` | Required | Stores saved workspaces, theme preference, and optional AI configuration locally via `chrome.storage.local`. |
+| `optional_host_permissions` | Optional (per-origin) | Requested only when you enable Custom AI API and save/test a provider (`generativelanguage.googleapis.com`, `api.openai.com`, `api.groq.com`, `openrouter.ai`, custom `https://` endpoints, or `http://localhost` / `http://127.0.0.1`). Chrome MV3 requires `https://*/*` in `optional_host_permissions` to allow arbitrary custom HTTPS endpoints, but TabNest **only ever requests permission for the exact single origin** you enter. Unused origins are revoked automatically when you change endpoints, disable AI, or clear data. |
+
+### Supported AI Configuration Options
+
+| Provider | Protocol | Default Endpoint | Default Model |
+|---|---|---|---|
+| Google Gemini | Gemini Native | `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent` | `gemini-2.5-flash` |
+| OpenAI | OpenAI-Compatible | `https://api.openai.com/v1/chat/completions` | `gpt-4o-mini` |
+| Groq | OpenAI-Compatible | `https://api.groq.com/openai/v1/chat/completions` | `llama-3.3-70b-versatile` |
+| OpenRouter | OpenAI-Compatible | `https://openrouter.ai/api/v1/chat/completions` | `openai/gpt-4o-mini` |
+| Custom | OpenAI-Compatible | User-provided `https://` URL or `http://localhost` / `http://127.0.0.1` | User-provided model ID |
+
+### Data Handling & Privacy Disclosures
+
+- **Offline by default:** No external network requests are made unless you explicitly enable **Custom AI API**.
+- **Local storage only:** Workspaces, theme preference, and optional AI configuration are stored in `chrome.storage.local` (with theme ID cached in `localStorage` for flash-free loading). TabNest has no backend servers, analytics, or telemetry.
+- **Minimal AI transmission:** When Custom AI API is enabled, **only the typed natural-language command** (plus system formatting instructions and model name) is sent to your selected provider. Saved workspace names, tab titles, and tab URLs are never transmitted.
+- **No silent API key reuse:** Changing the AI provider or endpoint origin requires entering a fresh API key for both Save and Test Connection.
+- **Fallback confirmation:** If an AI request fails and the offline parser takes over, mutating or destructive commands (`save`, `update`, `rename`, `delete`) require your confirmation before executing.
+- **User control & deletion:** Use **Settings → Clear All Local Data** at any time to permanently remove saved workspaces, AI settings/API key, theme preference, and granted optional host permissions. Uninstalling the extension also removes all locally stored data.
+
+### Known Limitations
+
+- **API keys at rest:** User-provided API keys are stored in `chrome.storage.local` without encryption (protected only by Chrome/OS profile permissions). Only use TabNest on a trusted browser profile.
+- **IPv6 loopback literals:** Chrome's extension match-pattern parser does not support raw IPv6 literals (`http://[::1]/*`). Use `http://localhost` or `http://127.0.0.1` for local servers.
+- **AI request/response limits:** AI prompts are limited to `500` characters, responses are capped at `16 KB`, and output tokens are capped (`256` standard / `1024` reasoning models).
+- **No built-in cloud sync:** Workspaces are stored locally in the current Chrome profile only.
+
+### Troubleshooting
+
+- **Host permission denied / missing:** Open **Settings → Add / Manage API Key** and click **Save API Key** or **Test Connection** to grant access to that provider origin.
+- **Provider or endpoint changed error:** For security, enter a new API key whenever switching providers or changing the endpoint origin.
+- **401 / 403 / 404 / 429 errors:** Verify your API key, provider permissions, model name, endpoint URL, and quota limits.
+- **AI unavailable fallback prompt:** Check your internet connection or API key. You can confirm or cancel the offline-parsed action directly from the prompt, or switch back to **Offline Mode**.
+
+Review your chosen AI provider's privacy policy before connecting an external AI service.
 
 ---
 

@@ -1,7 +1,7 @@
 
 /* ==========================================================
    TABNEST AI.JS
-   Version: 3.0.0
+   Version: 1.2.0
    Offline Intent Engine + Custom AI Integration
 
    Supported Actions:
@@ -471,7 +471,7 @@ const TabNestParser = (() => {
 
     return {
         parse,
-        version: "2.0.0"
+        version: "1.2.0"
     };
 
 })();
@@ -485,6 +485,12 @@ const TabNestParser = (() => {
 const TabNestAI = (() => {
 
     const STORAGE_KEY = "tabnest_ai";
+    const MAX_PROMPT_LENGTH = 500;
+    const MAX_RESPONSE_BYTES = 16 * 1024;
+    const MAX_UNKNOWN_MESSAGE_LENGTH = 200;
+    const MAX_WORKSPACE_NAME_LENGTH = 100;
+    const MAX_OUTPUT_TOKENS = 256;
+    const MAX_REASONING_OUTPUT_TOKENS = 1024;
 
     const PROVIDERS = {
         gemini: {
@@ -649,9 +655,38 @@ STRICT RULES:
     function sanitizeErrorMessage(message, apiKey) {
         let text = String(message || "Unknown error.");
 
-        if (apiKey && typeof apiKey === "string" && apiKey.length >= 6) {
-            text = text.split(apiKey).join("[REDACTED]");
+        if (apiKey && typeof apiKey === "string") {
+            const trimmedKey = apiKey.trim();
+
+            if (trimmedKey.length >= 6) {
+                text = text.split(trimmedKey).join("[REDACTED]");
+
+                const encodedKey = encodeURIComponent(trimmedKey);
+                if (encodedKey !== trimmedKey) {
+                    text = text.split(encodedKey).join("[REDACTED]");
+                }
+            } else if (trimmedKey.length >= 3) {
+                const escaped = trimmedKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                text = text.replace(new RegExp(`\\b${escaped}\\b`, "g"), "[REDACTED]");
+            }
         }
+
+        // Strip common secret / token / header formats if echoed by a provider.
+        text = text
+            .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
+            .replace(/\b(?:x-goog-api-key|authorization)\s*[:=]\s*[^\s,;"']+/gi, "[REDACTED_HEADER]")
+            .replace(/\b(?:sk-or-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
+            .replace(/([?&](?:key|api[_-]?key|token|access[_-]?token|auth)=)[^&\s#)]+/gi, "$1[REDACTED]");
+
+        // Strip embedded URL credentials and query/hash portions from full URLs.
+        text = text.replace(/https?:\/\/[^\s"'<>)]+/gi, match => {
+            try {
+                const parsed = new URL(match);
+                return `${parsed.origin}${parsed.pathname}`;
+            } catch {
+                return "[REDACTED_URL]";
+            }
+        });
 
         return text.trim().slice(0, 260);
     }
@@ -796,6 +831,9 @@ STRICT RULES:
     }
 
     function getOriginPattern(url) {
+        if (!url || !url.hostname || url.hostname.includes("*")) {
+            throw new Error("Invalid API endpoint host.");
+        }
         return `${url.origin}/*`;
     }
 
@@ -1070,9 +1108,100 @@ STRICT RULES:
     // EXTRACT JSON RESPONSE
     // ------------------------------------------
 
+    function getByteLength(text) {
+        if (typeof TextEncoder === "function") {
+            return new TextEncoder().encode(text).byteLength;
+        }
+        return text.length;
+    }
+
+    async function cancelResponseBody(response) {
+        try {
+            if (response && response.body && typeof response.body.cancel === "function") {
+                await response.body.cancel();
+            }
+        } catch {
+            // Ignore cancellation errors on already-closed or interrupted streams.
+        }
+    }
+
+    async function readResponseTextWithLimit(response, maxBytes) {
+        const contentLengthHeader = response?.headers && typeof response.headers.get === "function"
+            ? response.headers.get("content-length")
+            : null;
+        const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : NaN;
+
+        if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+            await cancelResponseBody(response);
+            throw new Error("AI response exceeded the maximum allowed size.");
+        }
+
+        if (response?.body && typeof response.body.getReader === "function") {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            const parts = [];
+            let totalBytes = 0;
+            let finished = false;
+
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+
+                    if (done) {
+                        finished = true;
+                        break;
+                    }
+
+                    if (!value) {
+                        continue;
+                    }
+
+                    const chunk = value instanceof Uint8Array
+                        ? value
+                        : new Uint8Array(value);
+
+                    totalBytes += chunk.byteLength;
+
+                    if (totalBytes > maxBytes) {
+                        await reader.cancel().catch(() => {});
+                        finished = true;
+                        throw new Error("AI response exceeded the maximum allowed size.");
+                    }
+
+                    parts.push(decoder.decode(chunk, { stream: true }));
+                }
+
+                parts.push(decoder.decode());
+                return parts.join("");
+            } finally {
+                if (!finished) {
+                    await reader.cancel().catch(() => {});
+                }
+                try {
+                    reader.releaseLock();
+                } catch {
+                    // Ignore lock release errors if stream already errored/closed.
+                }
+            }
+        }
+
+        // Fallback when ReadableStream is unavailable.
+        const fallbackText = await response.text();
+
+        if (getByteLength(fallbackText) > maxBytes) {
+            throw new Error("AI response exceeded the maximum allowed size.");
+        }
+
+        return fallbackText;
+    }
+
     function extractJSON(content) {
         if (typeof content !== "string" || !content.trim()) {
             throw new Error("Empty or invalid response from AI provider.");
+        }
+
+        if (getByteLength(content) > MAX_RESPONSE_BYTES) {
+            throw new Error("AI response exceeded the maximum allowed size.");
         }
 
         const cleaned = content
@@ -1120,7 +1249,11 @@ STRICT RULES:
 
             const name = value.trim();
 
-            if (!name || name.length > 100) {
+            if (
+                !name ||
+                name.length > MAX_WORKSPACE_NAME_LENGTH ||
+                /[\u0000-\u001F\u007F]/.test(name)
+            ) {
                 return null;
             }
 
@@ -1181,6 +1314,16 @@ STRICT RULES:
             throw new Error("Complete API endpoint, model, and API key first.");
         }
 
+        if (typeof userPrompt !== "string" || !userPrompt.trim()) {
+            throw new Error("Please enter a command.");
+        }
+
+        if (userPrompt.length > MAX_PROMPT_LENGTH) {
+            throw new Error(
+                `Command is too long for AI processing (max ${MAX_PROMPT_LENGTH} characters).`
+            );
+        }
+
         const url = buildValidatedUrl(endpoint, provider, model);
         const useGemini = isGeminiNativeEndpoint(url.toString(), provider);
 
@@ -1219,6 +1362,7 @@ STRICT RULES:
                         ],
                         generationConfig: {
                             temperature: 0,
+                            maxOutputTokens: MAX_OUTPUT_TOKENS,
                             responseMimeType: "application/json"
                         }
                     })
@@ -1232,8 +1376,11 @@ STRICT RULES:
                     ]
                 };
 
-                if (!shouldOmitTemperature(model)) {
+                if (shouldOmitTemperature(model)) {
+                    bodyPayload.max_completion_tokens = MAX_REASONING_OUTPUT_TOKENS;
+                } else {
                     bodyPayload.temperature = 0;
+                    bodyPayload.max_tokens = MAX_OUTPUT_TOKENS;
                 }
 
                 response = await fetch(url.toString(), {
@@ -1248,11 +1395,24 @@ STRICT RULES:
             }
 
             if (!response.ok) {
-                const errorText = await response.text();
+                let errorText = "";
+                try {
+                    errorText = await readResponseTextWithLimit(response, MAX_RESPONSE_BYTES);
+                } catch {
+                    errorText = "";
+                }
                 throw new Error(formatHttpError(response.status, errorText, apiKey));
             }
 
-            const data = await response.json();
+            const rawResponseText = await readResponseTextWithLimit(response, MAX_RESPONSE_BYTES);
+
+            let data;
+            try {
+                data = JSON.parse(rawResponseText);
+            } catch {
+                throw new Error("AI provider returned malformed JSON.");
+            }
+
             let content = "";
 
             if (useGemini) {
@@ -1402,11 +1562,15 @@ STRICT RULES:
             const response = await askCustomAI(userPrompt, config);
 
             if (response.action === "unknown") {
+                const rawMessage = typeof response.message === "string"
+                    ? response.message.trim().slice(0, MAX_UNKNOWN_MESSAGE_LENGTH)
+                    : "";
+
                 return {
                     action: "unknown",
                     needsClarification: true,
                     requiresConfirmation: false,
-                    message: response.message || "Please clarify your request.",
+                    message: rawMessage || "Please clarify your request.",
                     source: "custom-ai"
                 };
             }
@@ -1450,10 +1614,19 @@ STRICT RULES:
         requestHostPermission,
         revokeUnusedHostPermissions,
         getSafeOrigin,
+        sanitizeErrorMessage,
         buildValidatedUrl,
         testConnection,
         extractJSON,
-        validateCommand
+        readResponseTextWithLimit,
+        validateCommand,
+        LIMITS: {
+            MAX_PROMPT_LENGTH,
+            MAX_RESPONSE_BYTES,
+            MAX_WORKSPACE_NAME_LENGTH,
+            MAX_OUTPUT_TOKENS,
+            MAX_REASONING_OUTPUT_TOKENS
+        }
     };
 
 })();

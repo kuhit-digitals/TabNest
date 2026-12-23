@@ -5,6 +5,38 @@
 
 const WORKSPACE_KEY = "tabnest_workspaces";
 
+function normalizeTabEntry(tab) {
+    if (!tab || typeof tab !== "object" || typeof tab.url !== "string") {
+        return null;
+    }
+
+    const rawUrl = tab.url.trim();
+    if (!rawUrl || /[\u0000-\u001F\u007F]/.test(rawUrl)) {
+        return null;
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(rawUrl);
+    } catch {
+        return null;
+    }
+
+    if (
+        (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+        !parsed.hostname
+    ) {
+        return null;
+    }
+
+    return {
+        title: typeof tab.title === "string" && tab.title.trim()
+            ? tab.title.trim()
+            : "Untitled",
+        url: parsed.href
+    };
+}
+
 function normalizeWorkspaces(raw) {
     const result = Object.create(null);
 
@@ -63,10 +95,19 @@ async function saveWorkspace(name, tabs) {
         throw new Error("A workspace with this name already exists.");
     }
 
-    workspaces[name] = tabs.map(tab => ({
-        title: tab.title,
-        url: tab.url
-    }));
+    const seenUrls = new Set();
+    const cleanedTabs = [];
+
+    for (const tab of Array.isArray(tabs) ? tabs : []) {
+        const entry = normalizeTabEntry(tab);
+        if (!entry || seenUrls.has(entry.url)) {
+            continue;
+        }
+        seenUrls.add(entry.url);
+        cleanedTabs.push(entry);
+    }
+
+    workspaces[name] = cleanedTabs;
 
     await chrome.storage.local.set({
         [WORKSPACE_KEY]: workspaces
@@ -171,6 +212,10 @@ async function updateWorkspace(name, newTabs) {
 
     if (!name) throw new Error("Workspace name is required.");
 
+    if (!Array.isArray(newTabs)) {
+        throw new Error("Invalid tab list. Expected an array of tabs.");
+    }
+
     const workspaces = await getAllWorkspaces();
     const existingKey = findWorkspaceKey(workspaces, name);
 
@@ -178,23 +223,27 @@ async function updateWorkspace(name, newTabs) {
         throw new Error("Workspace not found.");
     }
 
-    const existing = Array.isArray(workspaces[existingKey])
-        ? [...workspaces[existingKey]]
-        : [];
+    const existing = [];
+    const urls = new Set();
 
-    const urls = new Set(existing.map(tab => tab.url));
-
-    for (const tab of newTabs) {
-
-        if (!urls.has(tab.url)) {
-
-            existing.push({
-                title: tab.title,
-                url: tab.url
-            });
-
-            urls.add(tab.url);
+    if (Array.isArray(workspaces[existingKey])) {
+        for (const tab of workspaces[existingKey]) {
+            const entry = normalizeTabEntry(tab);
+            if (!entry || urls.has(entry.url)) {
+                continue;
+            }
+            existing.push(entry);
+            urls.add(entry.url);
         }
+    }
+
+    for (const tab of Array.isArray(newTabs) ? newTabs : []) {
+        const entry = normalizeTabEntry(tab);
+        if (!entry || urls.has(entry.url)) {
+            continue;
+        }
+        existing.push(entry);
+        urls.add(entry.url);
     }
 
     workspaces[existingKey] = existing;
