@@ -304,7 +304,8 @@ Some ideas being considered for future development:
 
 ## 🔐 Privacy, Security & Permissions
 
-TabNest (`v1.2.0` by **Kuhit Digitals**) is designed with user control and minimal permissions in mind.
+TabNest (`v1.2.0`)is designed with user control and minimal permissions in mind.
+TabNest is an independent project of Harshit Tiwari developed under Kuhit Developers.
 
 ### Permissions Explained
 
